@@ -47,13 +47,16 @@ export const apiEndpoints = {
   planServicePricingAdd: "/teqbae/plan-service-pricing/add", // PUT: id 0 = create, id > 0 = update
   planServicePricingDelete: (id) => `/teqbae/plan-service-pricing/delete/${id}`,
 
+  // Payment
+  makePayment: "/tenant/enquiry/make-payment",
   // Payroll / salary templates
   ListSalaryTemplates: "/hrms/service/list/salary-templates",
   AllocateSalaryTemplate: "/hrms/service/allocate/salary-templates",
   //supscription
   // Try with slash:
   tenantSubscriptionInfo: "/tenant/subscription/tenant-info",
-
+  // Trial dashboard
+  trialDashboard: "/teqbae/trial/dashboard",
   hrmsListUsers: "/hrms/service/list-users",
 
   // Tenant / Company Subscription endpoints

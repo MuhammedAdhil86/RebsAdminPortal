@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import CompaniesTab from "./CompaniesTab"; // adjust paths if needed
 import EnquiriesTab from "./EnquiriesTab";
+import TrialsTab from "./TrialsTab";
 import SubscriptionsTab from "./SubscriptionTab";
 
 const TABS = [
   { label: "Companies", key: "companies" },
   { label: "Enquiries", key: "enquiries" },
+  { label: "Trials", key: "trials" },
   { label: "Subscriptions", key: "subscriptions" },
 ];
 
@@ -51,6 +53,7 @@ export default function DashboardOverview() {
       <div className="mt-6 flex flex-col gap-6 w-full m-0 p-0">
         {activeTab === "companies" && <CompaniesTab />}
         {activeTab === "enquiries" && <EnquiriesTab />}
+        {activeTab === "trials" && <TrialsTab />}
         {activeTab === "subscriptions" && <SubscriptionsTab />}
       </div>
     </>

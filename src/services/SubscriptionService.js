@@ -207,3 +207,15 @@ export const updateTrialPackStatus = async (id, isActive, config = {}) => {
     apiClient.patch(apiEndpoints.trialPackUpdateStatus(id), payload, config),
   );
 };
+
+// GET /teqbae/trial/dashboard
+// -> { summary: { total, active, expired, converted, cancelled }, trials: [ ... ] }
+export const getTrialDashboard = async (config = {}) =>
+  request("GET trial/dashboard", null, async () => {
+    const res = await apiClient.get(
+      apiEndpoints.trialDashboard || "/teqbae/trial/dashboard",
+      config,
+    );
+    // tolerate a { data: {...} } wrapper
+    return res?.trials || res?.summary ? res : res?.data || res;
+  });

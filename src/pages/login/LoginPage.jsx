@@ -4,6 +4,8 @@ import { toast } from "react-toastify";
 import * as THREE from "three";
 import { LOGO_URL } from "../../services/AssetService";
 import { loginCompany, forgotPassword } from "../../services/AuthService";
+// Put rebs-logo_White.png in src/assets/ (adjust this path if you store it elsewhere)
+import rebsLogoWhite from "../../assets/img/rebslogoWhite.png";
 
 /* -------------------------------------------------------------------------- */
 /*  REBS Ecosystem – minimal 3D org chart                                      */
@@ -159,59 +161,42 @@ function roundedRectShape(w, h, r) {
   return s;
 }
 
-// Draws wide, spaced "Nebula"-style text (regular weight) onto a canvas.
-function drawNebulaText(canvas, text) {
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width;
-  const H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
-
-  ctx.font = `400 170px ${FONT}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-
-  // manual letter-spacing (works in every browser)
-  const spacing = 22;
-  const widths = [...text].map((ch) => ctx.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0) + spacing * (text.length - 1);
-  let x = (W - total) / 2;
-  const y = H / 2 + 6;
-
-  // pure flat black: no gradient, glow or outline
-  ctx.fillStyle = "#000000";
-  ctx.shadowBlur = 0;
-  ctx.shadowColor = "transparent";
-
-  [...text].forEach((ch, i) => {
-    ctx.fillText(ch, x, y);
-    x += widths[i] + spacing;
-  });
-}
-
-function makeNebulaLabel(text) {
-  ensureNebulaFont();
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 768;
-  canvas.height = 256;
-  drawNebulaText(canvas, text);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
+// REBS logo placed ON the red disc (tilts with it), auto-fitted and centred.
+// `radius` = disc radius (0.9). `fill` = how much of the disc the logo may use.
+function makeLogoSprite(radius = 0.9, fill = 0.74) {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
   );
-  sprite.userData.base = [2.6, 0.87];
-  sprite.scale.set(2.6, 0.87, 1);
-  sprite.renderOrder = 11;
+  mesh.visible = false;
+  mesh.renderOrder = 11;
+  mesh.userData.base = [1, 1];
 
-  // redraw once the web font is actually available
-  document.fonts?.load(`400 170px ${FONT}`).then(() => {
-    drawNebulaText(canvas, text);
-    tex.needsUpdate = true;
+  new THREE.TextureLoader().load(rebsLogoWhite, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+
+    const aspect = tex.image.width / tex.image.height;
+
+    // largest w x h (with the image's aspect) whose corners stay inside the circle
+    const maxR = radius * fill;
+    const w = (2 * maxR) / Math.sqrt(1 + 1 / (aspect * aspect));
+    const h = w / aspect;
+
+    mesh.material.map = tex;
+    mesh.material.needsUpdate = true;
+    mesh.scale.set(w, h, 1);
+    mesh.userData.base = [w, h];
+    mesh.visible = true;
   });
 
-  return sprite;
+  return mesh;
 }
 
 /* ---------- 3D scene component ---------- */
@@ -351,9 +336,10 @@ function EcosystemScene() {
     hubDisc.rotation.x = Math.PI / 2;
     hub.add(hubDisc);
     hub.add(ringMesh(flat(ink, 0.28), 1.08, 0.014, 0, 0, -0.02));
-    hub.add(ringMesh(flat(brand, 0.55), 1.2, 0.01, 0, 0, -0.03));
+    hub.add(ringMesh(flat(ink, 0.2), 1.2, 0.01, 0, 0, -0.03));
 
-    const glowTex = track(makeGlowTexture(BRAND));
+    // neutral gray glow (no red spread)
+    const glowTex = track(makeGlowTexture("#9ca3af"));
     const glow = new THREE.Sprite(
       track(
         new THREE.SpriteMaterial({
@@ -368,11 +354,9 @@ function EcosystemScene() {
     glow.renderOrder = -1;
     hub.add(glow);
 
-    // "REBS" in Nebula-style lettering, inside the red circle
-    const coreLabel = makeNebulaLabel("REBS");
-    coreLabel.userData.base = [2.0, 0.67];
-    coreLabel.scale.set(2.0, 0.67, 1);
-    coreLabel.position.set(0, 0, 0.14);
+    // REBS logo image inside the red circle
+    const coreLabel = makeLogoSprite(0.9, 0.55);
+    coreLabel.position.set(0, 0, 0.09);
     hub.add(coreLabel);
 
     /* ---- org-chart connectors: hub -> bus -> cards ---- */
@@ -891,7 +875,7 @@ function EcosystemScene() {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Minimal HRMS vector decor – thin line icons for the right panel            */
+/*  Minimal HRMS vector decor – thin line icons for the side panels            */
 /*  (calendar = leave, clock = attendance, team = people, ID badge = profile,  */
 /*  bars = payroll / reports). Pure inline SVG, no images, scales crisply.     */
 /* -------------------------------------------------------------------------- */
@@ -1153,8 +1137,9 @@ export default function LoginPage() {
       className="flex min-h-screen bg-canvas font-normal"
       style={{ fontFamily: FONT }}
     >
-      {/* Left branding panel (hidden on mobile) – the 3D scene fills it top to bottom */}
-      <div className="relative hidden flex-1 overflow-hidden bg-gradient-to-br from-gray-200 via-gray-300 to-brand lg:flex">
+      {/* Left branding panel (hidden on mobile) – solid gray, icons + 3D scene */}
+      <div className="relative hidden flex-1 overflow-hidden bg-gray-300 lg:flex">
+        <HrmsVectorDecor />
         <EcosystemScene />
 
         {/* Text sits on top of the scene; mouse events pass through to the 3D */}
@@ -1183,32 +1168,12 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right form panel */}
+      {/* Right form panel – same gray as the left, so there is no seam */}
       <div
-        className="relative flex flex-1 items-center justify-center p-6"
+        className="relative flex flex-1 items-center justify-center bg-gray-300 p-6"
         onMouseMove={handleCardMove}
         onMouseLeave={handleCardLeave}
       >
-        {/* Continues the left panel's gray + red edge and fades it out toward
-            the right, so the two sides blend with no visible partition */}
-        {/* soft gray wash: lingers further into the right area */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-gray-300 via-gray-200/70 to-transparent lg:block"
-        />
-        {/* red edge: same colors as the left panel's edge, fades out quickly
-            so the gray takes over */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-b from-gray-300 to-brand lg:block"
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to right, #000 0%, rgba(0,0,0,0.08) 8%, rgba(0,0,0,0.02) 20%, transparent 34%)",
-            maskImage:
-              "linear-gradient(to right, #000 0%, rgba(0,0,0,0.08) 8%, rgba(0,0,0,0.02) 20%, transparent 34%)",
-          }}
-        />
-
         {/* minimal HRMS line-art, sits behind the form card */}
         <HrmsVectorDecor />
 
@@ -1305,7 +1270,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading || googleLoading}
-            className="w-full rounded-lg bg-gradient-to-br from-gray-200 from-0% via-gray-300 via-5% to-brand to-30% py-2.5 font-normal text-white shadow-sm transition hover:to-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
+            className="w-full rounded-lg bg-brand py-2.5 font-normal text-white shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
           >
             {loading ? "Logging in..." : "Login"}
           </button>
